@@ -116,17 +116,17 @@ jobs:
           mkdir -p ~/.android
           echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
 
-      - name: 單元測試、編譯除錯版 APK
+      - name: 單元測試、編譯 APK（release 建置，用固定金鑰簽章）
         run: >
-          gradle testDebugUnitTest assembleDebug --stacktrace
+          gradle testDebugUnitTest assembleRelease --stacktrace
           -PappVersionName=${{ steps.version.outputs.name }}
           -PappVersionCode=${{ steps.version.outputs.code }}
 
       # 沒有固定金鑰（例如 Dependabot 的 PR 拿不到 repo secret）時換一個名字：
-      # Release 只認 VR180Player-debug，簽章不同、不能覆蓋安裝的 APK 不會被發出去
+      # Release 只認 VR180Player，簽章不同、不能覆蓋安裝的 APK 不會被發出去
       - name: 上傳 APK
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ secrets.DEBUG_KEYSTORE_BASE64 != '' && 'VR180Player-debug' || 'VR180Player-debug-random-key' }}
-          path: app/build/outputs/apk/debug/*.apk
+          name: ${{ secrets.DEBUG_KEYSTORE_BASE64 != '' && 'VR180Player' || 'VR180Player-random-key' }}
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error

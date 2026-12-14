@@ -64,8 +64,9 @@ CI computes them from git and passes them to `app/build.gradle.kts` as the Gradl
   For pull requests the PR head commit is compared (the event's own SHA is GitHub's merge commit), so a branch push and its pull request build only once.
 - Steps: install JDK 21, the Android SDK, and the pinned Gradle version (with cache); validate the two shaders in `render/Shaders.kt`
   with `glslangValidator` (they compile only at app runtime, so Gradle cannot catch syntax errors); compute the version number;
-  run `gradle testDebugUnitTest assembleDebug`; upload `app/build/outputs/apk/debug/*.apk` as the artifact `VR180Player-debug`
-  (`VR180Player-debug-random-key` when the fixed signing key is not available, so a release never picks it up).
+  run `gradle testDebugUnitTest assembleRelease`; upload `app/build/outputs/apk/release/*.apk` as the artifact `VR180Player`
+  (`VR180Player-random-key` when the fixed signing key is not available, so a release never picks it up).
+  The release build is signed with the same fixed key as the debug build (`signingConfig` in `app/build.gradle.kts`), so it installs over versions released as debug builds.
 - Fixed signing key: when the secret `DEBUG_KEYSTORE_BASE64` is set, it is decoded to `~/.android/debug.keystore`, so every build has the same signature.
   For how to generate the key, see [README](../README.md#fixed-signing-key-optional).
 
@@ -80,13 +81,13 @@ A release reuses the APK that CI already built for the commit; nothing is compil
    - **notes**: blank notes are built from the commit subjects since the previous tag: `feat:` under "New", `fix:` under "Fixes"
      (the type prefix is removed), subjects without a Conventional Commits prefix under "Other"; other prefixed types (`ci:`, `docs:`, `chore:`, `build:` …) are left out.
      A compare link is added. With none of these, the notes say "Maintenance release.".
-   - **prerelease** (default yes).
+   - **prerelease** (default no; use it for test builds not yet checked on a device).
 3. The workflow:
    - stops if the version is not `X.Y.Z`, `vX.Y.Z` already exists, or the secret `DEBUG_KEYSTORE_BASE64` is missing (an APK with a different signature cannot be installed over the old version);
-   - finds the `VR180Player-debug` artifact uploaded by a successful Build APK run of the same commit, and stops if there is none
+   - finds the `VR180Player` artifact uploaded by a successful Build APK run of the same commit, and stops if there is none
      (the build failed or is still running, the commit changed only docs, the build had no fixed signing key, or the artifact expired after 90 days).
      In that case run Build APK manually on `main` (manual runs always build) and release again;
-   - renames it to `VR180Player-X.Y.Z-debug.apk` and creates the tag `vX.Y.Z` and the Release on that commit.
+   - renames it to `VR180Player-X.Y.Z.apk` and creates the tag `vX.Y.Z` and the Release on that commit.
 
 Tags created by the workflow do not trigger Build APK, so each commit builds only once.
 Because the APK was built before the tag existed, its internal `versionName` is the development name of that commit (for example `0.1.16-dev.4`, shown only in the system's app info).

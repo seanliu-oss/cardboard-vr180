@@ -17,7 +17,7 @@ The project includes `.github/workflows/build.yml`. After you push to GitHub, it
 
 1. Create a new repository on GitHub (private recommended) and push the whole folder.
 2. Open the repository's **Actions** tab. "Build APK" is running (about 5–10 minutes).
-3. When it finishes, open that run and download `VR180Player-debug` under **Artifacts** at the bottom of the page (a zip that contains the APK).
+3. When it finishes, open that run and download `VR180Player` under **Artifacts** at the bottom of the page (a zip that contains the APK; it is named `VR180Player-random-key` until you set up the fixed signing key below).
 4. Copy the APK to the phone and install it (allow "Install unknown apps").
 
 If the build fails, open the failed step to see the error message.

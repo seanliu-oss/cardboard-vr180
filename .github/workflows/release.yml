@@ -21,9 +21,9 @@ on:
         required: false
         default: ''
       prerelease:
-        description: 標成預先發行版
+        description: 標成預先發行版（給還沒實機測過的測試版）
         type: boolean
-        default: true
+        default: false
 
 concurrency:
   group: release
@@ -83,7 +83,7 @@ jobs:
         id: build
         run: |
           # 有上傳 APK 的那次才算（去重跳過的建置沒有 artifact）
-          run_id=$(gh api "repos/$GH_REPO/actions/artifacts?name=VR180Player-debug&per_page=100" \
+          run_id=$(gh api "repos/$GH_REPO/actions/artifacts?name=VR180Player&per_page=100" \
             -q "[.artifacts[] | select(.workflow_run.head_sha == \"$GITHUB_SHA\" and .expired == false)][0].workflow_run.id // empty")
           if [ -z "$run_id" ]; then
             echo "::error::$GITHUB_SHA 沒有可用的 APK：Build APK 還沒跑完、失敗、只改了文件，或沒有用固定金鑰簽章（例如 Dependabot 的建置）。可以在 Build APK 手動執行一次再發行"; exit 1
@@ -116,14 +116,14 @@ jobs:
 
       - name: 下載 APK 並改名
         run: |
-          gh run download "${{ steps.build.outputs.run_id }}" -n VR180Player-debug -D apk
-          mv apk/app-debug.apk "VR180Player-${{ steps.version.outputs.version }}-debug.apk"
+          gh run download "${{ steps.build.outputs.run_id }}" -n VR180Player -D apk
+          mv apk/app-release.apk "VR180Player-${{ steps.version.outputs.version }}.apk"
 
       - name: 建立 Release
         env:
           VERSION: ${{ steps.version.outputs.version }}
           PRERELEASE: ${{ inputs.prerelease }}
         run: |
-          args=(--target "$GITHUB_SHA" --title "v$VERSION（除錯版）" --notes-file notes.md)
+          args=(--target "$GITHUB_SHA" --title "v$VERSION" --notes-file notes.md)
           [ "$PRERELEASE" = true ] && args+=(--prerelease)
-          gh release create "v$VERSION" "VR180Player-$VERSION-debug.apk" "${args[@]}"
+          gh release create "v$VERSION" "VR180Player-$VERSION.apk" "${args[@]}"

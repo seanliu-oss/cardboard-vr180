@@ -24,7 +24,11 @@ android {
     }
 
     buildTypes {
-        release { isMinifyEnabled = false }
+        release {
+            isMinifyEnabled = false
+            // 跟以前發行的版本用同一把固定金鑰（CI 從 secret 還原到 ~/.android/debug.keystore），手機上可以直接覆蓋安裝
+            signingConfig = signingConfigs.getByName("debug")
+        }
     }
     buildFeatures { compose = true }
     compileOptions {
