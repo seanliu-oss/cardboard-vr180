@@ -37,6 +37,8 @@ uniform vec3 uUiU;
 uniform vec2 uUiHalf;
 uniform float uVideoGain;        // 切換影片時平滑調暗再恢復（0..1）
 uniform float uVideoZoom;        // 1.0 = default; bounds keep the source within its 180° eye region
+uniform int uLayout;             // 0 VR180 半球, 1 劇院（平面）, 2 劇院（左右並排 3D）
+uniform vec2 uScreenHalf;        // 劇院螢幕的半寬、半高（tan 角，螢幕在重新置中後的正前方）
 
 out vec4 fragColor;
 const float PI = 3.14159265;
@@ -65,7 +67,20 @@ void main() {
 
     // uMode、uGuide、uUiOn 都是 uniform：以它們為條件的分支屬於 uniform control flow，
     // 分支裡可以照常用 fwidth 與隱式導數取樣。各模式只算自己用得到的量，影片模式不付測試圖樣的成本。
-    if (uMode == 0) {
+    if (uMode == 0 && uLayout != 0) {
+        // 劇院模式：正前方 z=-1 平面上的一塊螢幕（在無限遠，兩眼看到同一個位置），其餘是暗色背景
+        col = vec3(0.03);
+        float front = -w.z;
+        if (uHasVideo && front > 0.0) {
+            vec2 p = w.xy / front / uScreenHalf;
+            if (abs(p.x) <= 1.0 && abs(p.y) <= 1.0) {
+                float u = p.x * 0.5 + 0.5;
+                if (uLayout == 2) u = uVideoOffset + u * 0.5;
+                vec2 uv = vec2(u, p.y * 0.5 + 0.5);
+                col = texture(uVideo, (uTexMatrix * vec4(uv, 0.0, 1.0)).xy).rgb * uVideoGain;
+            }
+        }
+    } else if (uMode == 0) {
         vec3 c = uContentFromEye * eyeDir;
         float lon = atan(c.x, -c.z);
         float lat = asin(clamp(c.y, -1.0, 1.0));

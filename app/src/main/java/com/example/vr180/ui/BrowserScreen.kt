@@ -3,7 +3,11 @@ package com.example.vr180.ui
 import android.content.Intent
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import android.widget.Toast
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
@@ -26,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,12 +43,17 @@ import androidx.compose.ui.unit.dp
 import com.example.vr180.PlayerActivity
 import com.example.vr180.R
 import com.example.vr180.data.ProfileStore
+import com.example.vr180.data.SceneRepository
+import com.example.vr180.model.SceneCalib
+import com.example.vr180.model.VideoLayout
+import com.example.vr180.model.labelRes
 import com.example.vr180.player.Playlist
 import com.example.vr180.data.ProfileStore.BrowseOptions
 import com.example.vr180.data.ProfileStore.BrowseSort
 import com.example.vr180.source.FileSource
 import com.example.vr180.source.FsEntry
 import com.example.vr180.source.ORIGINAL_LABEL
+import com.example.vr180.source.SidecarIo
 import com.example.vr180.source.SmbFileSource
 import com.example.vr180.source.parseVariant
 import com.example.vr180.source.variantRank
@@ -49,6 +61,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.time.Instant
@@ -164,9 +177,27 @@ private fun formatSize(bytes: Long): String? = when {
 }
 
 /** NAS 與本機資料夾共用的瀏覽畫面。 */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun BrowserScreen(source: FileSource, store: ProfileStore) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val scenes = remember { SceneRepository(store, SidecarIo(context)) }
+    var layoutMenuFor by remember { mutableStateOf<ListRow.Video?>(null) }   // 長按叫出「影片類型」選單的那一列
+
+    /** 只改這支影片的類型，其他校正照舊；讀寫影片旁的校正檔在背景執行。 */
+    fun setLayout(row: ListRow.Video, layout: VideoLayout) {
+        val sidecar = source.sidecar(row.dirId, row.base)
+        val label = context.getString(layout.labelRes)
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                val s = scenes.load(sidecar.key, sidecar) ?: SceneCalib()
+                scenes.save(sidecar.key, sidecar, s.copy(layout = layout))
+            }
+            val msg = if (saved == SceneRepository.Saved.PHONE_ONLY) R.string.ui_layout_set_phone_only else R.string.ui_layout_set
+            Toast.makeText(context, context.getString(msg, label), Toast.LENGTH_SHORT).show()
+        }
+    }
     val smb = source as? SmbFileSource
     var bookmarks by remember(source) { mutableStateOf(smb?.profile?.bookmarks.orEmpty()) }
     // 目前位置的堆疊：(顯示名稱, 資料夾 id)
@@ -300,36 +331,48 @@ fun BrowserScreen(source: FileSource, store: ProfileStore) {
                             headlineContent = { Text("📁 ${row.entry.name}") },
                             modifier = Modifier.clickable { stack = stack + (row.entry.name to row.entry.id) },
                         )
-                        is ListRow.Video -> ListItem(
-                            headlineContent = { Text(row.base) },
-                            supportingContent = {
-                                // ORIGINAL_LABEL 是內部排序用的鍵，顯示時換成依語言的字串
-                                val original = stringResource(R.string.ui_variant_original)
-                                val info = listOfNotNull(
-                                    row.variants.joinToString(" · ") { if (it.first == ORIGINAL_LABEL) original else it.first },
-                                    formatDate(row.modifiedMs),
-                                    formatSize(row.size),
-                                ).joinToString("　")
-                                Text(if (row.dirPath.isEmpty()) info else "$info\n📁 ${row.dirPath}")
-                            },
-                            modifier = Modifier.clickable {
-                                // 連點兩下只開一個播放器
-                                val now = SystemClock.uptimeMillis()
-                                if (now - lastOpen < 1500) return@clickable
-                                lastOpen = now
-                                // 整份清單照畫面上的順序交給播放器，搖桿上下可以切到上一支／下一支
-                                val videos = listing.rows.filterIsInstance<ListRow.Video>()
-                                Playlist.items = videos.map { it.toPlaylistItem(source) }
-                                val item = row.toPlaylistItem(source)
-                                context.startActivity(Intent(context, PlayerActivity::class.java).apply {
-                                    putStringArrayListExtra(PlayerActivity.EXTRA_URIS, ArrayList(item.uris))
-                                    putStringArrayListExtra(PlayerActivity.EXTRA_LABELS, ArrayList(item.labels))
-                                    putExtra(PlayerActivity.EXTRA_SIDECAR, item.sidecar)
-                                    putExtra(PlayerActivity.EXTRA_TITLE, item.title)
-                                    putExtra(PlayerActivity.EXTRA_PLAYLIST_INDEX, videos.indexOf(row))
-                                })
-                            },
-                        )
+                        is ListRow.Video -> Box {
+                            ListItem(
+                                headlineContent = { Text(row.base) },
+                                supportingContent = {
+                                    // ORIGINAL_LABEL 是內部排序用的鍵，顯示時換成依語言的字串
+                                    val original = stringResource(R.string.ui_variant_original)
+                                    val info = listOfNotNull(
+                                        row.variants.joinToString(" · ") { if (it.first == ORIGINAL_LABEL) original else it.first },
+                                        formatDate(row.modifiedMs),
+                                        formatSize(row.size),
+                                    ).joinToString("　")
+                                    Text(if (row.dirPath.isEmpty()) info else "$info\n📁 ${row.dirPath}")
+                                },
+                                modifier = Modifier.combinedClickable(onLongClick = { layoutMenuFor = row }) {
+                                    // 連點兩下只開一個播放器
+                                    val now = SystemClock.uptimeMillis()
+                                    if (now - lastOpen < 1500) return@combinedClickable
+                                    lastOpen = now
+                                    // 整份清單照畫面上的順序交給播放器，搖桿上下可以切到上一支／下一支
+                                    val videos = listing.rows.filterIsInstance<ListRow.Video>()
+                                    Playlist.items = videos.map { it.toPlaylistItem(source) }
+                                    val item = row.toPlaylistItem(source)
+                                    context.startActivity(Intent(context, PlayerActivity::class.java).apply {
+                                        putStringArrayListExtra(PlayerActivity.EXTRA_URIS, ArrayList(item.uris))
+                                        putStringArrayListExtra(PlayerActivity.EXTRA_LABELS, ArrayList(item.labels))
+                                        putExtra(PlayerActivity.EXTRA_SIDECAR, item.sidecar)
+                                        putExtra(PlayerActivity.EXTRA_TITLE, item.title)
+                                        putExtra(PlayerActivity.EXTRA_PLAYLIST_INDEX, videos.indexOf(row))
+                                    })
+                                },
+                            )
+                            DropdownMenu(expanded = layoutMenuFor == row, onDismissRequest = { layoutMenuFor = null }) {
+                                Text(stringResource(R.string.ui_layout_title), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                    style = MaterialTheme.typography.labelLarge)
+                                VideoLayout.entries.forEach { l ->
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(l.labelRes)) },
+                                        onClick = { layoutMenuFor = null; setLayout(row, l) },
+                                    )
+                                }
+                            }
+                        }
                     }
                     HorizontalDivider()
                 }

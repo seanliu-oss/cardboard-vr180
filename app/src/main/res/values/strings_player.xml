@@ -25,6 +25,11 @@
     <string name="player_settings_hint">Lens calibration: do it once when you change viewer or phone. Video calibration: only needed if this video was shot crooked. Recenter mode: use \'Horizontal only\' when sitting or standing, \'Full orientation\' when lying down; recenter after changing posture.</string>
     <string name="player_lens_calibration">Lens calibration</string>
     <string name="player_video_calibration">Video calibration</string>
+    <string name="player_video_type">Video type: %1$s</string>
+    <string name="player_layout_auto">Auto (VR180)</string>
+    <string name="player_layout_vr180">VR180</string>
+    <string name="player_layout_flat">2D theater</string>
+    <string name="player_layout_flat_sbs">3D theater (side by side)</string>
     <string name="player_recenter_horizontal">Recenter mode: Horizontal only</string>
     <string name="player_recenter_full">Recenter mode: Full orientation</string>
     <string name="player_scene_hint">Subject or horizon not straight ahead: press \'Set forward\'. Horizon tilted: adjust \'Horizon\' until the video\'s horizon lines up with the red line.</string>

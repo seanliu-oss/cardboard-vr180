@@ -111,7 +111,11 @@ data class SceneCalib(
     val eyeVerticalDeg: Float = 0f,   // 左右眼垂直落差（雙鏡頭沒對齊）
     val convergenceDeg: Float = 0f,   // 左右眼水平位移（深度舒適度）
     val swapEyes: Boolean = false,
+    val layout: VideoLayout = VideoLayout.AUTO,   // 影片類型：手動指定；AUTO 交給自動判斷
 ) {
+    /** 除了影片類型之外，有沒有調整過校正（狀態列顯示「已套用影片校正」用）。 */
+    val isCalibrated: Boolean get() = copy(layout = VideoLayout.AUTO) != SceneCalib()
+
     fun toJson(): JSONObject = JSONObject()
         .put("version", 1)
         .put("yawDeg", yawDeg.toDouble()).put("pitchDeg", pitchDeg.toDouble())
@@ -119,6 +123,7 @@ data class SceneCalib(
         .put("eyeVerticalDeg", eyeVerticalDeg.toDouble())
         .put("convergenceDeg", convergenceDeg.toDouble())
         .put("swapEyes", swapEyes)
+        .put("layout", layout.name)
 
     companion object {
         fun fromJson(o: JSONObject) = SceneCalib(
@@ -128,7 +133,29 @@ data class SceneCalib(
             eyeVerticalDeg = o.optDouble("eyeVerticalDeg", 0.0).toFloat(),
             convergenceDeg = o.optDouble("convergenceDeg", 0.0).toFloat(),
             swapEyes = o.optBoolean("swapEyes", false),
+            layout = VideoLayout.parse(o.optString("layout")),
         )
+    }
+}
+
+/**
+ * 影片類型：決定畫成半球（VR180）還是正前方的一塊平面螢幕（劇院模式）。
+ * FLAT_SBS 是平面的左右並排 3D 電影：每隻眼睛取自己那一半。
+ */
+enum class VideoLayout {
+    AUTO, VR180, FLAT, FLAT_SBS;
+
+    /** 實際怎麼畫：自動判斷還沒做，AUTO 照舊當成 VR180。 */
+    fun resolved(): VideoLayout = if (this == AUTO) VR180 else this
+
+    val isTheater: Boolean get() = resolved() == FLAT || resolved() == FLAT_SBS
+
+    /** 切換按鈕的下一個選項。 */
+    fun next(): VideoLayout = entries[(ordinal + 1) % entries.size]
+
+    companion object {
+        /** 不認得的值（新版寫的、手動改壞的）當成自動判斷。 */
+        fun parse(s: String?): VideoLayout = entries.firstOrNull { it.name == s } ?: AUTO
     }
 }
 

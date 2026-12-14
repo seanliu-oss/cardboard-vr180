@@ -17,6 +17,19 @@ class PlayerMathTest {
         assertEquals(600_000L, seekStepMs(60_000))
     }
 
+    @Test fun theaterScreenKeepsVideoAspect() {
+        val (w, h) = theaterScreenHalf(16f / 9f, sideBySide = false, zoom = 1f)
+        assertEquals(1f, w, 1e-6f)                     // 全寬 90°
+        assertEquals(9f / 16f, h, 1e-6f)
+        val (w3, h3) = theaterScreenHalf(32f / 9f, sideBySide = true, zoom = 1f)   // 左右並排：每眼半張是 16:9
+        assertEquals(1f, w3, 1e-6f)
+        assertEquals(9f / 16f, h3, 1e-6f)
+        val (wz, hz) = theaterScreenHalf(2f, sideBySide = false, zoom = 1.5f)
+        assertEquals(1.5f, wz, 1e-6f)
+        assertEquals(0.75f, hz, 1e-6f)
+        assertEquals(9f / 16f, theaterScreenHalf(0f, false, 1f).second, 1e-6f)   // 還不知道大小時用 16:9
+    }
+
     @Test fun resumesOnlyMeaningfulPositions() {
         assertEquals(false, worthResuming(4_999, 3_600_000))      // 才剛開始
         assertEquals(true, worthResuming(5_000, 3_600_000))

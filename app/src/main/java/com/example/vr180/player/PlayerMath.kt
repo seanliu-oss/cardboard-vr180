@@ -5,6 +5,19 @@ import com.example.vr180.model.VerticalAlignment
 
 // 播放器用到的純計算，放在 Activity 外面才能寫 JVM 單元測試。
 
+/** 劇院螢幕縮放 1.0 時的水平視角一半（45° → 全寬 90°）。 */
+const val THEATER_HALF_WIDTH_TAN = 1f
+
+/**
+ * 劇院螢幕的半寬、半高（tan 角）。videoAspect 是整張畫面的寬高比；左右並排時每隻眼睛只看半張。
+ * zoom 是控制列的縮放（1.0 = 全寬 90°）。
+ */
+fun theaterScreenHalf(videoAspect: Float, sideBySide: Boolean, zoom: Float): Pair<Float, Float> {
+    val eyeAspect = (if (sideBySide) videoAspect / 2f else videoAspect).takeIf { it > 0f } ?: (16f / 9f)
+    val halfW = THEATER_HALF_WIDTH_TAN * zoom
+    return halfW to halfW / eyeAspect
+}
+
 /** 按住倒退／快轉的時間 → 每次跳多遠：每半秒升一級，10 秒、30 秒、1 分、2 分、5 分、10 分。 */
 fun seekStepMs(heldMs: Long): Long = when {
     heldMs < 500 -> 10_000L

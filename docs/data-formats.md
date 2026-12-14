@@ -234,6 +234,7 @@ For resolution tag rules, see [the README's "File conventions"](../README.md#fil
 | `eyeVerticalDeg` | number | `0` | 0.05 | Vertical offset between left and right eyes (degrees), split half per eye |
 | `convergenceDeg` | number | `0` | 0.1 | Horizontal shift between left and right eyes (degrees), split half per eye |
 | `swapEyes` | boolean | `false` | — | When `true`, the left eye samples the right half and the right eye the left half |
+| `layout` | string | `"AUTO"` | — | Video type: `"AUTO"` (currently played as VR180), `"VR180"`, `"FLAT"` (2D theater), `"FLAT_SBS"` (side-by-side 3D theater). Missing or unknown values read as `"AUTO"` |
 
 - Angle fields wrap around to −180–180 when adjusted in the VR calibration page. "Set forward" computes `yawDeg` and `pitchDeg` directly.
 - For how angles are applied to the image, see [architecture.md](architecture.md#rendering-pipeline).
@@ -251,7 +252,8 @@ The file next to the video takes priority: even if the phone copy is newer (for 
 
 ### Writing
 
-When "Save" is pressed in VR "Video calibration", these run in the background in order:
+When "Save" is pressed in VR "Video calibration", when "Video type" is changed in VR settings, or when a video type is chosen by long-pressing a video in the list,
+these run in the background in order (changing the video type first reads the current calibration as described above and changes only `layout`):
 
 1. Write the phone copy in `scenes/` (always written).
 2. Write the scene calibration file next to the video:

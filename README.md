@@ -123,9 +123,18 @@ The volume keys are passed to the system. When you change the volume with contro
 **Main menu (control bar)**
 
 - Opens as a bar just below where you are looking, like the controls of a regular media player; the center of the video stays clear. It stays until you close it.
-- Top: video title and status (errors first). Middle: seek bar. Bottom: icons for previous video, back 10 s, play/pause, forward 10 s, next video, recenter, settings, exit.
+- Top: video title and status (errors first). Middle: seek bar. Bottom: icons for previous video, back 10 s, play/pause, forward 10 s, next video, zoom out, zoom in, recenter, settings, exit.
   The name of the focused icon is shown below it. Previous/next are grayed out when there is no video in that direction.
+- Zoom (50%–150% in 10% steps, not remembered): enlarges or shrinks the VR180 image; in theater mode it sets the screen size.
 - Focus starts on play/pause. Left/right moves between icons; up goes to the seek bar, down returns to the icon you came from.
+
+**Video type and theater mode**
+
+- Each video has a type: Auto, VR180, 2D theater, or 3D theater (side by side). Auto currently plays as VR180.
+- 2D theater shows the video on a flat screen straight ahead (90° wide at 100% zoom, in the video's own aspect ratio) on a dark background.
+  3D theater does the same for side-by-side 3D movies, each eye seeing its own half. Recenter brings the screen back in front of you.
+- Change the type in the player under "Settings" › "Video type" (each press switches to the next type), or long-press a video in the list.
+  It is saved with the video's calibration (next to the video, plus a copy on the phone), so it applies every time the video plays.
 
 **Seek bar** (the row above the icons in the main menu)
 
@@ -187,6 +196,7 @@ If it stutters in both, the cause is decoding or overheating.
   When enabled, the list shows no folders, only videos.
 - Hide under 50 MB (on by default): filters out small files such as previews and clips. Files whose size the source does not report are not hidden.
 - These options are remembered. Sort and "Hide under 50 MB" are shared by NAS and local folders; "Include subfolders" is remembered for each folder separately.
+- Long-press a video to set its video type (see "Video type and theater mode").
 - The system Back key first goes up one folder level; at the top level it returns to the home screen.
 
 ## File conventions

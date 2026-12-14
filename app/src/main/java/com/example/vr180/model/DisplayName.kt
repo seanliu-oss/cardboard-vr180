@@ -1,6 +1,7 @@
 package com.example.vr180.model
 
 import android.content.Context
+import androidx.annotation.StringRes
 import com.example.vr180.R
 
 /**
@@ -17,3 +18,13 @@ fun LensProfile.displayName(context: Context): String {
     }
     return context.getString(res)
 }
+
+/** 影片類型的顯示名稱：VR 選單與手機清單共用。 */
+@get:StringRes
+val VideoLayout.labelRes: Int
+    get() = when (this) {
+        VideoLayout.AUTO -> R.string.player_layout_auto
+        VideoLayout.VR180 -> R.string.player_layout_vr180
+        VideoLayout.FLAT -> R.string.player_layout_flat
+        VideoLayout.FLAT_SBS -> R.string.player_layout_flat_sbs
+    }

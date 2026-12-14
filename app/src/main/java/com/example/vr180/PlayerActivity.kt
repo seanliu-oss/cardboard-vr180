@@ -32,11 +32,14 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import com.example.vr180.data.ProfileStore
+import com.example.vr180.data.SceneRepository
 import com.example.vr180.input.ControllerChoice
 import com.example.vr180.input.ControllerInput
 import com.example.vr180.input.VrAction
 import com.example.vr180.model.LensProfile
 import com.example.vr180.model.SceneCalib
+import com.example.vr180.model.VideoLayout
+import com.example.vr180.model.labelRes
 import com.example.vr180.model.VerticalAlignment
 import com.example.vr180.model.displayName
 import com.example.vr180.player.HardwareOnly
@@ -62,7 +65,6 @@ import com.example.vr180.vrui.MenuPage
 import com.example.vr180.vrui.NavAction
 import com.example.vr180.vrui.PageStyle
 import com.example.vr180.vrui.VrMenu
-import org.json.JSONObject
 import java.util.concurrent.Executors
 import kotlin.math.atan2
 import kotlin.math.roundToInt
@@ -104,6 +106,7 @@ class PlayerActivity : ComponentActivity() {
     private var labels = listOf<String>()
     private var sidecar: SidecarRef? = null
     private lateinit var sidecarIo: SidecarIo
+    private lateinit var scenes: SceneRepository
     @Volatile private var videoTitle = ""     // 主執行緒寫（切換影片），GL 執行緒畫標題時讀
     private var variantIndex = 0
     private var failedVariant = -1
@@ -151,6 +154,7 @@ class PlayerActivity : ComponentActivity() {
         labels = intent.getStringArrayListExtra(EXTRA_LABELS).orEmpty()
         sidecar = SidecarRef.decode(intent.getStringExtra(EXTRA_SIDECAR))
         sidecarIo = SidecarIo(this)
+        scenes = SceneRepository(store, sidecarIo)
         videoTitle = intent.getStringExtra(EXTRA_TITLE).orEmpty()
         if (uris.isEmpty()) { finish(); return }
         // 程序被回收後 Playlist 是空的，或已換成別的清單：對不上就當作沒有清單
@@ -494,7 +498,11 @@ class PlayerActivity : ComponentActivity() {
             }
 
             override fun onVideoSizeChanged(size: VideoSize) {
-                if (size.width > 0) { videoSize = "${size.width}×${size.height}"; refreshStatus() }
+                if (size.width > 0) {
+                    videoSize = "${size.width}×${size.height}"
+                    renderer.videoAspect = size.width * size.pixelWidthHeightRatio / size.height
+                    refreshStatus()
+                }
             }
 
             override fun onRenderedFirstFrame() {
@@ -682,7 +690,8 @@ class PlayerActivity : ComponentActivity() {
             parts += videoSize
             parts += getString(R.string.player_status_decoder, decoderName)
             parts += getString(R.string.player_status_controller, controllerName)
-            if (::renderer.isInitialized && renderer.scene != SceneCalib()) parts += getString(R.string.player_status_scene_applied)
+            if (::renderer.isInitialized && renderer.scene.isCalibrated) parts += getString(R.string.player_status_scene_applied)
+            if (::renderer.isInitialized && renderer.scene.layout != VideoLayout.AUTO) parts += layoutLabel(renderer.scene.layout)
             append(parts.filter { it.isNotBlank() }.joinToString(" · "))
         }
         if (::glView.isInitialized) glView.queueEvent { menu.invalidate() }
@@ -694,12 +703,7 @@ class PlayerActivity : ComponentActivity() {
 
     private fun loadScene() {
         io.execute {
-            val local = store.loadScene(sceneKey)
-            val remote = sidecar?.let { sc ->
-                runCatching { sidecarIo.read(sc) }.getOrNull()
-                    ?.let { runCatching { SceneCalib.fromJson(JSONObject(it)) }.getOrNull() }
-            }
-            renderer.scene = remote ?: local ?: SceneCalib()
+            renderer.scene = scenes.load(sceneKey, sidecar) ?: SceneCalib()
             sceneLoaded = true
             runOnUiThread { refreshStatus() }
         }
@@ -707,14 +711,11 @@ class PlayerActivity : ComponentActivity() {
 
     private fun saveScene(s: SceneCalib) {
         io.execute {
-            store.saveScene(sceneKey, s)
-            val sc = sidecar
-            message = if (sc == null) getString(R.string.player_scene_saved_phone) else runCatching {
-                sidecarIo.write(sc, s.toJson().toString(2))
-            }.fold(
-                { getString(R.string.player_scene_saved_both) },
-                { getString(R.string.player_scene_saved_phone_only) },
-            )
+            message = getString(when (scenes.save(sceneKey, sidecar, s)) {
+                SceneRepository.Saved.PHONE -> R.string.player_scene_saved_phone
+                SceneRepository.Saved.BOTH -> R.string.player_scene_saved_both
+                SceneRepository.Saved.PHONE_ONLY -> R.string.player_scene_saved_phone_only
+            })
             runOnUiThread { refreshStatus() }
         }
     }
@@ -852,6 +853,9 @@ class PlayerActivity : ComponentActivity() {
             rows = listOf(
                 listOf(MenuItem.Button({ getString(R.string.player_lens_calibration) }) { openLens() }),
                 listOf(MenuItem.Button({ getString(R.string.player_video_calibration) }) { openScene() }),
+                listOf(MenuItem.Button({ getString(R.string.player_video_type, layoutLabel(renderer.scene.layout)) }) {
+                    cycleLayout()
+                }),
                 listOf(MenuItem.Button({
                     getString(if (tracker.fullRecenter) R.string.player_recenter_full else R.string.player_recenter_horizontal)
                 }) { toggleFullRecenter() }),
@@ -859,6 +863,23 @@ class PlayerActivity : ComponentActivity() {
             ),
             onBack = { menu.open(mainPage) },
         )
+    }
+
+    private fun layoutLabel(l: VideoLayout): String = getString(l.labelRes)
+
+    /** GL 執行緒：影片類型換到下一個並存檔；劇院螢幕放回正前方（重新置中）。 */
+    private fun cycleLayout() {
+        // 還沒讀到這支影片的校正就改，存檔時會蓋掉影片旁原本的校正
+        if (!sceneLoaded) {
+            message = getString(R.string.player_scene_loading)
+            runOnUiThread { refreshStatus() }
+            return
+        }
+        val s = renderer.scene.copy(layout = renderer.scene.layout.next())
+        renderer.scene = s
+        if (s.layout.isTheater) tracker.recenter()
+        replaceMenu = true
+        saveScene(s)
     }
 
     /** GL 執行緒：切換置中方式，記住並馬上用新方式重新置中。 */
@@ -919,7 +940,7 @@ class PlayerActivity : ComponentActivity() {
                 ),
                 listOf(
                     MenuItem.Button({ getString(R.string.player_cancel) }) { discardCalibration(); backToMain() },
-                    MenuItem.Button({ getString(R.string.player_reset_all) }) { renderer.scene = SceneCalib() },
+                    MenuItem.Button({ getString(R.string.player_reset_all) }) { renderer.scene = SceneCalib(layout = renderer.scene.layout) },
                     MenuItem.Button({ getString(R.string.player_save) }) {
                         saveScene(renderer.scene)
                         backToMain()

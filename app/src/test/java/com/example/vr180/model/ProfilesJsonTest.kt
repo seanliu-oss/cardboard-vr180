@@ -17,6 +17,25 @@ class ProfilesJsonTest {
         assertEquals(SceneCalib(), SceneCalib.fromJson(JSONObject()))
     }
 
+    @Test fun videoLayoutRoundTripsAndToleratesUnknownValues() {
+        val s = SceneCalib(yawDeg = 3f, layout = VideoLayout.FLAT_SBS)
+        assertEquals(s, SceneCalib.fromJson(JSONObject(s.toJson().toString())))
+        assertEquals(VideoLayout.AUTO, SceneCalib.fromJson(JSONObject()).layout)        // 舊檔沒有這個欄位
+        assertEquals(VideoLayout.AUTO, SceneCalib.fromJson(JSONObject().put("layout", "DOME")).layout)
+    }
+
+    @Test fun videoLayoutIsNotCalibration() {
+        assertEquals(false, SceneCalib(layout = VideoLayout.FLAT).isCalibrated)
+        assertEquals(true, SceneCalib(rollDeg = 1f).isCalibrated)
+    }
+
+    @Test fun videoLayoutCyclesAndResolves() {
+        assertEquals(listOf(VideoLayout.VR180, VideoLayout.FLAT, VideoLayout.FLAT_SBS, VideoLayout.AUTO),
+            VideoLayout.entries.map { it.next() })
+        assertEquals(VideoLayout.VR180, VideoLayout.AUTO.resolved())
+        assertEquals(listOf(false, false, true, true), VideoLayout.entries.map { it.isTheater })
+    }
+
     @Test fun deviceDefaults() {
         assertEquals(DeviceCalib(), DeviceCalib.fromJson(JSONObject()))
         val d = DeviceCalib(pxPerMm = 17.3f, yawDriftDegPerSec = 0.01f, predictionMs = 30f)

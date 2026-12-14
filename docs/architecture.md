@@ -208,7 +208,8 @@ and one full-screen quad. Each frame draws once per eye with no intermediate fra
 
    | mode | Name | Content | Follows head |
    |---|---|---|---|
-   | 0 | VIDEO | `c = contentFromEye·eye`, `lon = atan(c.x, −c.z)`, `lat = asin(c.y)`; sample only when longitude is within ±90°, `uv = (offset + (lon/π + 0.5)·0.5, lat/π + 0.5)`, `offset` is 0 or 0.5, then multiplied by the texture transform matrix; when `guide` is on, a red horizon line is overlaid | World-fixed |
+   | 0 | VIDEO, theater (`layout` FLAT / FLAT_SBS) | `w = worldFromEye·eye` meets the z = −1 plane at `p = w.xy / −w.z / screenHalf`; inside `|p| ≤ 1` sample `uv = (p.x/2 + 0.5, p.y/2 + 0.5)` (side by side: `offset + u/2`), elsewhere a dark background. `screenHalf` = (zoom, zoom / eye aspect ratio), see `theaterScreenHalf` | World-fixed (in front after recenter) |
+   | 0 | VIDEO, VR180 (`layout` AUTO / VR180) | `c = contentFromEye·eye`, `lon = atan(c.x, −c.z)`, `lat = asin(c.y)`; sample only when longitude is within ±90°, `uv = (offset + (lon/π + 0.5)·0.5, lat/π + 0.5)`, `offset` is 0 or 0.5, then multiplied by the texture transform matrix; when `guide` is on, a red horizon line is overlaid | World-fixed |
    | 1 | GRID (Grid wall) | Coarse and fine grids on the z = −1 plane straight ahead, a green vertical line straight ahead, a red horizon line | World-fixed |
    | 2 | NONIUS (IPD alignment) | The left eye draws only the top and left halves of the cross, the right eye only the bottom and right halves, plus a yellow reference circle shared by both eyes | World-fixed |
    | 3 | CENTER (Centering) | Concentric circles and a cross drawn in `te`, and a yellow frame at `tan(halfFov)·0.97` | Fixed to the screen |

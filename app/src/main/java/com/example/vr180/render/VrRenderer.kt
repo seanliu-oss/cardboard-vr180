@@ -12,6 +12,8 @@ import android.view.Surface
 import com.example.vr180.model.LensProfile
 import com.example.vr180.model.SceneCalib
 import com.example.vr180.model.VerticalAlignment
+import com.example.vr180.model.VideoLayout
+import com.example.vr180.player.theaterScreenHalf
 import com.example.vr180.tracking.HeadTracker
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -40,6 +42,9 @@ class VrRenderer(
     @Volatile var hasVideo: Boolean = false
     @Volatile var videoZoom: Float = 1f
         private set
+
+    /** 影片畫面的寬高比（含像素比例）；劇院模式的螢幕依這個比例，不變形。 */
+    @Volatile var videoAspect: Float = 16f / 9f
 
     fun adjustVideoZoom(delta: Float) {
         videoZoom = (videoZoom + delta).coerceIn(VIDEO_ZOOM_MIN, VIDEO_ZOOM_MAX)
@@ -92,7 +97,7 @@ class VrRenderer(
         listOf(
             "uVideo", "uUi", "uTexMatrix", "uWorldFromEye", "uContentFromEye", "uLensCenter",
             "uPxPerTan", "uK", "uMaxTan", "uVideoOffset", "uEye", "uMode", "uHasVideo", "uGuide",
-            "uUiOn", "uUiF", "uUiR", "uUiU", "uUiHalf", "uVideoGain", "uVideoZoom",
+            "uUiOn", "uUiF", "uUiR", "uUiU", "uUiHalf", "uVideoGain", "uVideoZoom", "uLayout", "uScreenHalf",
         ).forEach { loc[it] = GLES30.glGetUniformLocation(program, it) }
 
         val ids = IntArray(2)
@@ -191,6 +196,14 @@ class VrRenderer(
         GLES30.glUniform1i(loc["uHasVideo"]!!, if (hasVideo) 1 else 0)
         GLES30.glUniform1f(loc["uVideoGain"]!!, videoGain)
         GLES30.glUniform1f(loc["uVideoZoom"]!!, videoZoom)
+        val layout = s.layout.resolved()
+        GLES30.glUniform1i(loc["uLayout"]!!, when (layout) {
+            VideoLayout.FLAT -> 1
+            VideoLayout.FLAT_SBS -> 2
+            else -> 0
+        })
+        val screen = theaterScreenHalf(videoAspect, layout == VideoLayout.FLAT_SBS, videoZoom)
+        GLES30.glUniform2f(loc["uScreenHalf"]!!, screen.first, screen.second)
         GLES30.glUniform1i(loc["uGuide"]!!, if (guide) 1 else 0)
         GLES30.glUniform1i(loc["uUiOn"]!!, if (uiOn) 1 else 0)
         GLES30.glUniform3fv(loc["uUiF"]!!, 1, uiF, 0)
