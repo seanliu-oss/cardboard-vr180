@@ -78,7 +78,8 @@ A release reuses the APK that CI already built for the commit; nothing is compil
    - **bump** (default `patch`) and **version**: a blank version is computed from the latest `vX.Y.Z` tag by bumping the chosen part
      (`v0.1.16` → patch `0.1.17`, minor `0.2.0`, major `1.0.0`; `0.0.1` etc. when there is no tag). A filled-in version is used as is.
    - **notes**: blank notes are built from the commit subjects since the previous tag: `feat:` under "New", `fix:` under "Fixes"
-     (the type prefix is removed; `ci:`, `docs:`, `chore:` are left out), plus a compare link. With neither, the notes say "Maintenance release.".
+     (the type prefix is removed), subjects without a Conventional Commits prefix under "Other"; other prefixed types (`ci:`, `docs:`, `chore:`, `build:` …) are left out.
+     A compare link is added. With none of these, the notes say "Maintenance release.".
    - **prerelease** (default yes).
 3. The workflow:
    - stops if the version is not `X.Y.Z`, `vX.Y.Z` already exists, or the secret `DEBUG_KEYSTORE_BASE64` is missing (an APK with a different signature cannot be installed over the old version);
@@ -100,8 +101,15 @@ Minor and patch updates are grouped into one pull request, major updates get the
 The Gradle version used by CI is pinned in `build.yml` (`setup-gradle`) and is not updated by Dependabot.
 
 Dependabot runs cannot read repository secrets, so their APK is built with a random key and is not releasable.
-After fast-forwarding a Dependabot change into `main`, the `main` build is skipped by dedupe; run Build APK manually before releasing that commit,
-or add `DEBUG_KEYSTORE_BASE64` under Settings › Secrets and variables › Dependabot so those builds are signed too.
+Merge Dependabot pull requests with **Squash and merge**: the squashed commit is new on `main`, so `main` builds it once with the fixed key and that APK can be released.
+If an update needs a code change (for example a higher `compileSdk`), push the change as an extra commit on the Dependabot branch before merging.
+
+## Contributing
+
+- Commit subjects follow Conventional Commits (`feat:`, `fix:`, `ci:`, `docs:`, `chore:`, `build:`) in English imperative mood; the body explains why.
+  Release notes are built from these prefixes (see [Releases](#releases)); subjects without a prefix still appear, under "Other".
+- Changes go through a pull request so they are reviewed and built before reaching `main`.
+- Update the user documentation in the same change: `README.md` and `README.zh-TW.md` together, and the spec documents listed in [docs/README.md](README.md).
 
 ## Test tools
 

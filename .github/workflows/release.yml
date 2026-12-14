@@ -1,5 +1,5 @@
 # 發行：在 Actions 頁面選「Release」→「Run workflow」。
-# 版本號不填就從最新的 vX.Y.Z 自動加一（預設 patch）；說明不填就從上一版以來的 feat:/fix: commit 整理。
+# 版本號不填就從最新的 vX.Y.Z 自動加一（預設 patch）；說明不填就從上一版以來的 commit 整理（feat:、fix:、沒有前綴的）。
 # 不重新編譯：直接拿 Build APK 為同一個 commit 編好的 APK，改名後建 tag 與 GitHub Release。
 # 這個 commit 的建置沒有成功（失敗、還在跑、只改文件沒建置、沒有固定金鑰）就停止，不會發出去。規則見 docs/development.md。
 name: Release
@@ -107,7 +107,9 @@ jobs:
             [ -n "$lines" ] && printf '## %s\n\n%s\n\n' "$1" "$lines"
             return 0
           }
-          { section New feat; section Fixes fix; } > notes.md
+          # 沒有 Conventional Commits 前綴的 commit（例如協作者的）列在 Other，不會漏掉；有前綴的維護類型不列
+          other=$(git log --no-merges --format='%s' "$range" | grep -vE '^[a-z]+(\(.+\))?!?: ' | sed 's/^/- /' || true)
+          { section New feat; section Fixes fix; [ -n "$other" ] && printf '## Other\n\n%s\n\n' "$other"; true; } > notes.md
           [ -s notes.md ] || echo "Maintenance release." > notes.md
           [ -n "$PREV" ] && echo "Full changelog: https://github.com/$GH_REPO/compare/$PREV...v${{ steps.version.outputs.version }}" >> notes.md
           cat notes.md
