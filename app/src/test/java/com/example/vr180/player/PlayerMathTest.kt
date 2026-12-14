@@ -8,12 +8,13 @@ import org.junit.Test
 class PlayerMathTest {
     @Test fun seekStepGrowsWhileHeld() {
         assertEquals(10_000L, seekStepMs(0))
-        assertEquals(10_000L, seekStepMs(999))
-        assertEquals(30_000L, seekStepMs(1_000))
-        assertEquals(60_000L, seekStepMs(2_000))
-        assertEquals(120_000L, seekStepMs(3_000))
-        assertEquals(300_000L, seekStepMs(4_000))
-        assertEquals(300_000L, seekStepMs(60_000))
+        assertEquals(10_000L, seekStepMs(499))
+        assertEquals(30_000L, seekStepMs(500))
+        assertEquals(60_000L, seekStepMs(1_000))
+        assertEquals(120_000L, seekStepMs(1_500))
+        assertEquals(300_000L, seekStepMs(2_000))
+        assertEquals(600_000L, seekStepMs(2_500))
+        assertEquals(600_000L, seekStepMs(60_000))
     }
 
     @Test fun resumesOnlyMeaningfulPositions() {

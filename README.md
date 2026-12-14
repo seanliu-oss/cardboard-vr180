@@ -115,7 +115,7 @@ The volume keys are passed to the system. When you change the volume with contro
 
 **With the menu closed**
 
-- Rewind / fast-forward: a press jumps 10 seconds. Holding jumps about every 0.4 seconds, and each second held jumps farther (10 s → 30 s → 1 min → 2 min → 5 min).
+- Rewind / fast-forward: a press jumps 10 seconds. Holding jumps about every 0.3 seconds, and every half second held jumps farther (10 s → 30 s → 1 min → 2 min → 5 min → 10 min).
   For responsiveness, jumps land on the nearest keyframe, so the position may be off by a second or two.
 - Previous / next: follows the order on the video list screen (including sort and filters). Holding does not switch repeatedly.
   If the system kills the app in the background and you return to the player, the list is gone and only the current video can play.

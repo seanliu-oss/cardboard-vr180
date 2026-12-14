@@ -83,7 +83,7 @@ class PlayerActivity : ComponentActivity() {
         const val EXTRA_TITLE = "title"
         const val EXTRA_PLAYLIST_INDEX = "playlistIndex"    // 在 Playlist.items 裡的位置，-1 = 沒有清單
         private const val CALIB_PANEL_PITCH = -36f
-        private const val SEEK_HOLD_INTERVAL_MS = 400L
+        private const val SEEK_HOLD_INTERVAL_MS = 300L
     }
 
     private lateinit var store: ProfileStore
