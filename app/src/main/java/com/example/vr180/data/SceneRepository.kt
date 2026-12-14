@@ -28,6 +28,7 @@ class SceneRepository(private val store: ProfileStore, private val sidecarIo: Si
     /** 手機一定存；影片旁的校正檔寫不進去（唯讀位置）時回傳 PHONE_ONLY。 */
     fun save(key: String, sidecar: SidecarRef?, s: SceneCalib): Saved {
         store.saveScene(key, s)
+        store.saveManualType(key, s.layout)
         if (sidecar == null) return Saved.PHONE
         return runCatching { sidecarIo.write(sidecar, s.toJson().toString(2)) }
             .fold({ Saved.BOTH }, { Saved.PHONE_ONLY })

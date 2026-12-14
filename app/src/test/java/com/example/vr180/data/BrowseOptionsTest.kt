@@ -2,6 +2,7 @@ package com.example.vr180.data
 
 import com.example.vr180.data.ProfileStore.BrowseOptions
 import com.example.vr180.data.ProfileStore.BrowseSort
+import com.example.vr180.model.VideoLayout
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,8 +12,25 @@ import org.junit.Test
 /** browse.json 是已部署的資料格式（docs/data-formats.md）。 */
 class BrowseOptionsTest {
     @Test fun roundTrips() {
-        val o = BrowseOptions(BrowseSort.DATE, descending = false, hideSmall = false, flatFolders = listOf("a", "b"))
+        val o = BrowseOptions(BrowseSort.DATE, descending = false, hideSmall = false, flatFolders = listOf("a", "b"),
+            typeFilter = ProfileStore.TypeFilter.VR)
         assertEquals(o, BrowseOptions.fromJson(JSONObject(o.toJson().toString())))
+    }
+
+    @Test fun typeFilterKeepsUnknownVideos() {
+        val vr = ProfileStore.TypeFilter.VR
+        val flat = ProfileStore.TypeFilter.FLAT
+        assertTrue(vr.accepts(null) && flat.accepts(null))                     // 還不知道類型：兩邊都顯示
+        assertTrue(vr.accepts(VideoLayout.VR180) && !vr.accepts(VideoLayout.FLAT))
+        assertTrue(flat.accepts(VideoLayout.FLAT) && flat.accepts(VideoLayout.FLAT_SBS) && !flat.accepts(VideoLayout.VR180))
+        assertTrue(ProfileStore.TypeFilter.ALL.accepts(VideoLayout.FLAT))
+    }
+
+    @Test fun videoTypeEntryJson() {
+        val e = ProfileStore.VideoTypeEntry(VideoLayout.FLAT_SBS, manual = true)
+        assertEquals(e, ProfileStore.VideoTypeEntry.fromJson(JSONObject(e.toJson("k").toString())))
+        assertEquals(null, ProfileStore.VideoTypeEntry.fromJson(JSONObject().put("layout", "AUTO")))
+        assertEquals(null, ProfileStore.VideoTypeEntry.fromJson(JSONObject().put("layout", "DOME")))
     }
 
     @Test fun missingFieldsUseDefaults() {

@@ -8,6 +8,7 @@ import com.example.vr180.model.LensProfile
 import com.example.vr180.model.SceneCalib
 import com.example.vr180.model.SmbConnection
 import com.example.vr180.model.SmbProfile
+import com.example.vr180.model.VideoLayout
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -37,6 +38,17 @@ class ProfileStore(context: Context) {
     /** defaultDescending：切換到這種排序時的預設方向（名稱 A→Z；日期、大小新的／大的在前）。 */
     enum class BrowseSort(val defaultDescending: Boolean) { NAME(false), DATE(true), SIZE(true) }
 
+    /** 清單的類型篩選。FLAT 包含 2D 與 3D（都是劇院模式）；類型還不知道的影片兩邊都顯示。 */
+    enum class TypeFilter {
+        ALL, VR, FLAT;
+
+        fun accepts(layout: VideoLayout?): Boolean = when {
+            layout == null || this == ALL -> true
+            this == VR -> !layout.isTheater
+            else -> layout.isTheater
+        }
+    }
+
     /**
      * 影片清單的顯示方式。排序與隱藏小檔由 NAS 與本機資料夾共用；
      * 「包含子資料夾」每個資料夾各自記住：flatFolders 是開啟的資料夾鍵（FileSource.folderKey），最近開的在前。
@@ -46,6 +58,7 @@ class ProfileStore(context: Context) {
         val descending: Boolean = sort.defaultDescending,
         val hideSmall: Boolean = true,
         val flatFolders: List<String> = emptyList(),
+        val typeFilter: TypeFilter = TypeFilter.ALL,
     ) {
         fun isFlat(folder: String) = folder in flatFolders
 
@@ -57,6 +70,7 @@ class ProfileStore(context: Context) {
         fun toJson(): JSONObject = JSONObject()
             .put("sort", sort.name).put("descending", descending).put("hideSmall", hideSmall)
             .put("flatFolders", JSONArray(flatFolders))
+            .put("typeFilter", typeFilter.name)
 
         companion object {
             /** 記住幾個「包含子資料夾」開啟的資料夾。 */
@@ -73,6 +87,7 @@ class ProfileStore(context: Context) {
                     hideSmall = o.optBoolean("hideSmall", d.hideSmall),
                     flatFolders = if (flat == null) emptyList()
                         else (0 until flat.length()).mapNotNull { flat.optString(it).ifEmpty { null } },
+                    typeFilter = TypeFilter.entries.firstOrNull { it.name == o.optString("typeFilter") } ?: d.typeFilter,
                 )
             }
         }
@@ -164,6 +179,69 @@ class ProfileStore(context: Context) {
             .firstOrNull { it?.optString("key") == h }?.optLong("posMs")
     }
 
+    /**
+     * 每支影片的類型紀錄（清單顯示類型標記用），key 跟場景校正相同。
+     * manual：手動設定（真正的設定存在場景校正，這裡是副本，清單才不用逐一去 NAS 讀）；
+     * 不是 manual 的是上次播放時的自動判斷。
+     */
+    data class VideoTypeEntry(val layout: VideoLayout, val manual: Boolean) {
+        fun toJson(hashedKey: String): JSONObject =
+            JSONObject().put("key", hashedKey).put("layout", layout.name).put("manual", manual)
+
+        companion object {
+            /** 不認得的類型或 AUTO 都不是有效紀錄。 */
+            fun fromJson(o: JSONObject): VideoTypeEntry? {
+                val l = VideoLayout.parse(o.optString("layout")).takeIf { it != VideoLayout.AUTO } ?: return null
+                return VideoTypeEntry(l, o.optBoolean("manual", false))
+            }
+        }
+    }
+
+    /** 某個時間點的類型紀錄快照，用影片的 key 查。 */
+    class VideoTypes internal constructor(
+        private val byHash: Map<String, VideoTypeEntry>,
+        private val hash: (String) -> String,
+    ) {
+        operator fun get(key: String): VideoTypeEntry? = byHash[hash(key)]
+    }
+
+    @Synchronized fun loadVideoTypes(): VideoTypes {
+        val arr = read("video_types.json")?.optJSONArray("items")
+        val map = HashMap<String, VideoTypeEntry>()
+        for (i in 0 until (arr?.length() ?: 0)) {
+            val o = arr?.optJSONObject(i) ?: continue
+            val key = o.optString("key").ifEmpty { null } ?: continue
+            VideoTypeEntry.fromJson(o)?.let { map.putIfAbsent(key, it) }
+        }
+        return VideoTypes(map, ::hash)
+    }
+
+    /** 記錄自動判斷的結果；這支影片手動設過時不動（手動優先）。 */
+    @Synchronized fun saveAutoType(key: String, layout: VideoLayout) {
+        if (loadVideoTypes()[key]?.manual == true) return
+        putVideoType(key, VideoTypeEntry(layout, manual = false))
+    }
+
+    /** 手動設定的副本；layout 為 AUTO 時清掉手動紀錄（下次播放再記自動判斷）。 */
+    @Synchronized fun saveManualType(key: String, layout: VideoLayout) {
+        if (layout == VideoLayout.AUTO) {
+            if (loadVideoTypes()[key]?.manual == true) putVideoType(key, null)
+        } else {
+            putVideoType(key, VideoTypeEntry(layout, manual = true))
+        }
+    }
+
+    /** 最新的排最前面，只留 MAX_VIDEO_TYPES 筆；entry 為 null 時刪掉這支的紀錄。 */
+    private fun putVideoType(key: String, entry: VideoTypeEntry?) {
+        val h = hash(key)
+        val old = read("video_types.json")?.optJSONArray("items")
+        val others = (0 until (old?.length() ?: 0)).mapNotNull { old?.optJSONObject(it) }
+            .filter { it.optString("key") != h }
+        val keep = listOfNotNull(entry?.toJson(h)) + others
+        val arr = JSONArray().apply { keep.take(MAX_VIDEO_TYPES).forEach { put(it) } }
+        write("video_types.json", JSONObject().put("items", arr))
+    }
+
     /** 記住位置（最新的排最前面，只留 MAX_POSITIONS 筆）；不值得續播時刪掉這支的紀錄。 */
     @Synchronized fun savePosition(key: String, posMs: Long, durMs: Long) {
         val h = hash(key)
@@ -205,5 +283,6 @@ class ProfileStore(context: Context) {
 
     private companion object {
         const val MAX_POSITIONS = 200
+        const val MAX_VIDEO_TYPES = 200
     }
 }

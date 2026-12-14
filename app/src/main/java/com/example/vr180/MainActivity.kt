@@ -35,6 +35,7 @@ import com.example.vr180.input.InputLog
 import android.view.KeyEvent
 import android.view.MotionEvent
 import com.example.vr180.ui.LensProfilesScreen
+import com.example.vr180.ui.ResumeSignal
 import com.example.vr180.ui.ScreenCalibScreen
 import com.example.vr180.ui.SettingsScreen
 import com.example.vr180.ui.SmbEditScreen
@@ -66,6 +67,11 @@ class MainActivity : ComponentActivity() {
                 App(store)
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        ResumeSignal.count++
     }
 
     // 按鍵測試頁開啟時：記錄所有控制器訊號並攔下來（系統返回鍵除外，否則手勢返回會失效）

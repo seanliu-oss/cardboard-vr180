@@ -26,7 +26,8 @@
     <string name="player_lens_calibration">Lens calibration</string>
     <string name="player_video_calibration">Video calibration</string>
     <string name="player_video_type">Video type: %1$s</string>
-    <string name="player_layout_auto">Auto (VR180)</string>
+    <string name="player_video_type_auto">Video type: Auto (%1$s)</string>
+    <string name="player_layout_auto">Auto</string>
     <string name="player_layout_vr180">VR180</string>
     <string name="player_layout_flat">2D theater</string>
     <string name="player_layout_flat_sbs">3D theater (side by side)</string>

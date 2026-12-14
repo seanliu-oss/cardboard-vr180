@@ -26,7 +26,8 @@
     <string name="player_lens_calibration">鏡片校正</string>
     <string name="player_video_calibration">這支影片的校正</string>
     <string name="player_video_type">影片類型：%1$s</string>
-    <string name="player_layout_auto">自動（VR180）</string>
+    <string name="player_video_type_auto">影片類型：自動（%1$s）</string>
+    <string name="player_layout_auto">自動</string>
     <string name="player_layout_vr180">VR180</string>
     <string name="player_layout_flat">2D 劇院</string>
     <string name="player_layout_flat_sbs">3D 劇院（左右並排）</string>

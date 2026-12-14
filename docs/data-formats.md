@@ -180,10 +180,27 @@ Video list display options. `sort`, `descending` and `hideSmall` are shared by N
 | `sort` | string | `"NAME"` | `"NAME"`, `"DATE"`, `"SIZE"`; other values are treated as `"NAME"` |
 | `descending` | boolean | `false` for `NAME`, `true` for `DATE` and `SIZE` | Whether to sort in reverse; when missing, the default direction for `sort` is used |
 | `hideSmall` | boolean | `true` | Whether to hide videos under 50 MB |
+| `typeFilter` | string | `"ALL"` | `"ALL"`, `"VR"` (VR180), `"FLAT"` (2D and 3D theater); other values are treated as `"ALL"`. Videos whose type is not known pass every filter |
 | `flatFolders` | array of string | `[]` | Folders with "Include subfolders" turned on, most recently turned on first, at most 200. Each key is the folder's URI: `smb://host/share/path` for NAS, the SAF document URI for local folders |
 
-Toggling any option writes all four fields.
+Changing any option writes all fields.
 Upgrading from 0.1.16 or earlier: the old global `includeSubfolders` field is ignored and dropped on the next write, so every folder starts with "Include subfolders" off. For option behavior, see [the README's "Video list"](../README.md#video-list).
+
+## video_types.json
+
+Each video's type, for the badges and the type filter in the video list. The real hand-set type lives in the scene calibration (`layout`); this file keeps a copy so the list does not read every video's calibration file from the NAS.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `items` | array | Most recently written first, at most 200 entries |
+| `items[].key` | string | SHA-1 (lowercase hex) of the video key, same key rules as [scenes/](#scenes) |
+| `items[].layout` | string | `"VR180"`, `"FLAT"` or `"FLAT_SBS"`; entries with other values are ignored |
+| `items[].manual` | boolean | `true`: copy of a type set by hand; `false`: what Auto decided the last time the video was played |
+
+- When a video plays with type Auto, the detected type is written with `manual: false` once the metadata is read; an entry with `manual: true` is never replaced by this.
+- Whenever the scene calibration is saved (VR "Save", VR "Video type", long-press in the list), a hand-set type is written with `manual: true`;
+  saving with `"AUTO"` deletes a `manual: true` entry.
+- A type set by hand on another phone (in the calibration file next to the video) shows as hand-set here only after the video has been played on this phone.
 
 ## positions.json
 
@@ -234,7 +251,7 @@ For resolution tag rules, see [the README's "File conventions"](../README.md#fil
 | `eyeVerticalDeg` | number | `0` | 0.05 | Vertical offset between left and right eyes (degrees), split half per eye |
 | `convergenceDeg` | number | `0` | 0.1 | Horizontal shift between left and right eyes (degrees), split half per eye |
 | `swapEyes` | boolean | `false` | — | When `true`, the left eye samples the right half and the right eye the left half |
-| `layout` | string | `"AUTO"` | — | Video type: `"AUTO"` (currently played as VR180), `"VR180"`, `"FLAT"` (2D theater), `"FLAT_SBS"` (side-by-side 3D theater). Missing or unknown values read as `"AUTO"` |
+| `layout` | string | `"AUTO"` | — | Video type set by hand: `"AUTO"` (detected automatically, rules in the README's "Video type and theater mode"), `"VR180"`, `"FLAT"` (2D theater), `"FLAT_SBS"` (side-by-side 3D theater). Missing or unknown values read as `"AUTO"` |
 
 - Angle fields wrap around to −180–180 when adjusted in the VR calibration page. "Set forward" computes `yawDeg` and `pitchDeg` directly.
 - For how angles are applied to the image, see [architecture.md](architecture.md#rendering-pipeline).

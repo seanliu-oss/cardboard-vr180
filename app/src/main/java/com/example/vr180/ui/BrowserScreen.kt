@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -24,6 +25,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -49,10 +52,14 @@ import com.example.vr180.model.labelRes
 import com.example.vr180.player.Playlist
 import com.example.vr180.data.ProfileStore.BrowseOptions
 import com.example.vr180.data.ProfileStore.BrowseSort
+import com.example.vr180.data.ProfileStore.TypeFilter
+import com.example.vr180.data.ProfileStore.VideoTypeEntry
+import com.example.vr180.data.ProfileStore.VideoTypes
 import com.example.vr180.source.FileSource
 import com.example.vr180.source.FsEntry
 import com.example.vr180.source.ORIGINAL_LABEL
 import com.example.vr180.source.SidecarIo
+import com.example.vr180.source.VideoTypeRules
 import com.example.vr180.source.SmbFileSource
 import com.example.vr180.source.parseVariant
 import com.example.vr180.source.variantRank
@@ -97,10 +104,12 @@ private class Scan(val dirs: List<FsEntry>, val videos: List<Found>, val skipped
 
 private class Listing(val rows: List<ListRow>, val skippedDirs: Int)
 
-private fun Scan.toListing(opt: BrowseOptions): Listing {
+/** typeOf：每支影片目前知道的類型（還不知道回傳 null），用來套用類型篩選。 */
+private fun Scan.toListing(opt: BrowseOptions, typeOf: (ListRow.Video) -> VideoTypeEntry?): Listing {
     val shown = if (opt.hideSmall) videos.filter { it.entry.size !in 0 until SMALL_BYTES } else videos
     val dirRows = dirs.sortedBy { it.name.lowercase() }.map { ListRow.Dir(it) }
-    return Listing(dirRows + group(shown, opt.sort, opt.descending), skippedDirs)
+    val videoRows = group(shown, opt.sort, opt.descending).filter { opt.typeFilter.accepts(typeOf(it)?.layout) }
+    return Listing(dirRows + videoRows, skippedDirs)
 }
 
 private fun isVideo(e: FsEntry) = !e.isDir && e.name.substringAfterLast('.', "").lowercase() in VIDEO_EXT
@@ -159,6 +168,28 @@ private fun group(found: List<Found>, sort: BrowseSort, descending: Boolean): Li
     return if (descending) ascending.reversed() else ascending
 }
 
+/** 影片類型標記：自動判斷是外框淡色；手動設定是實心加 ✎。 */
+@Composable
+private fun TypeBadge(t: VideoTypeEntry) {
+    val label = stringResource(
+        when (t.layout) {
+            VideoLayout.FLAT -> R.string.ui_badge_flat
+            VideoLayout.FLAT_SBS -> R.string.ui_badge_flat_sbs
+            else -> R.string.ui_badge_vr180
+        },
+    )
+    val c = MaterialTheme.colorScheme
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = if (t.manual) c.primary else Color.Transparent,
+        contentColor = if (t.manual) c.onPrimary else c.onSurfaceVariant,
+        border = if (t.manual) null else BorderStroke(1.dp, c.outline),
+    ) {
+        Text(if (t.manual) "$label ✎" else label, Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+            style = MaterialTheme.typography.labelSmall)
+    }
+}
+
 private fun ListRow.Video.toPlaylistItem(source: FileSource) = Playlist.Item(
     uris = variants.map { source.playUri(it.second) },
     labels = variants.map { it.first },
@@ -183,6 +214,14 @@ fun BrowserScreen(source: FileSource, store: ProfileStore) {
     val scope = rememberCoroutineScope()
     val scenes = remember { SceneRepository(store, SidecarIo(context)) }
     var layoutMenuFor by remember { mutableStateOf<ListRow.Video?>(null) }   // 長按叫出「影片類型」選單的那一列
+    // 播放時記下的類型與手動設定的副本；從播放器回來（onResume）時重新讀
+    var types by remember { mutableStateOf<VideoTypes?>(null) }
+    LaunchedEffect(ResumeSignal.count) { types = withContext(Dispatchers.IO) { store.loadVideoTypes() } }
+
+    /** 類型標記：手動 > 播放時的判斷 > 只看檔名；都沒有就 null（不標）。 */
+    fun typeOf(row: ListRow.Video): VideoTypeEntry? =
+        types?.get(source.sidecar(row.dirId, row.base).key)
+            ?: VideoTypeRules.fromName(row.base)?.let { VideoTypeEntry(it, manual = false) }
 
     /** 只改這支影片的類型，其他校正照舊；讀寫影片旁的校正檔在背景執行。 */
     fun setLayout(row: ListRow.Video, layout: VideoLayout) {
@@ -190,6 +229,7 @@ fun BrowserScreen(source: FileSource, store: ProfileStore) {
         val label = context.getString(layout.labelRes)
         scope.launch {
             val result = withContext(Dispatchers.IO) { scenes.setLayout(sidecar.key, sidecar, layout) }
+            types = withContext(Dispatchers.IO) { store.loadVideoTypes() }
             val msg = when (result) {
                 SceneRepository.LayoutResult.SAVED -> R.string.ui_layout_set
                 SceneRepository.LayoutResult.PHONE_ONLY -> R.string.ui_layout_set_phone_only
@@ -221,7 +261,9 @@ fun BrowserScreen(source: FileSource, store: ProfileStore) {
     // 系統返回鍵／手勢：先退回上一層資料夾，到最上層才回首頁
     BackHandler(enabled = stack.size > 1) { stack = stack.dropLast(1) }
 
-    val listing = remember(scanResult, opt.sort, opt.descending, opt.hideSmall) { scanResult.toListing(opt) }
+    val listing = remember(scanResult, opt.sort, opt.descending, opt.hideSmall, opt.typeFilter, types) {
+        scanResult.toListing(opt) { typeOf(it) }
+    }
 
     // 只有「包含子資料夾」會改變要讀哪些資料夾；排序與隱藏小檔不重新掃描
     LaunchedEffect(source, dirId, reload, flat) {
@@ -298,6 +340,23 @@ fun BrowserScreen(source: FileSource, store: ProfileStore) {
                 label = { Text(stringResource(R.string.ui_browser_hide_small)) },
             )
         }
+        Row(
+            Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.ui_browser_type), style = MaterialTheme.typography.bodyMedium)
+            listOf(
+                TypeFilter.ALL to R.string.ui_type_all,
+                TypeFilter.VR to R.string.ui_type_vr,
+                TypeFilter.FLAT to R.string.ui_type_flat,
+            ).forEach { (f, labelRes) ->
+                FilterChip(
+                    selected = opt.typeFilter == f,
+                    onClick = { update(opt.copy(typeFilter = f)) },
+                    label = { Text(stringResource(labelRes)) },
+                )
+            }
+        }
         when {
             loading -> Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 CircularProgressIndicator()
@@ -334,7 +393,12 @@ fun BrowserScreen(source: FileSource, store: ProfileStore) {
                         )
                         is ListRow.Video -> Box {
                             ListItem(
-                                headlineContent = { Text(row.base) },
+                                headlineContent = {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        typeOf(row)?.let { TypeBadge(it) }
+                                        Text(row.base)
+                                    }
+                                },
                                 supportingContent = {
                                     // ORIGINAL_LABEL 是內部排序用的鍵，顯示時換成依語言的字串
                                     val original = stringResource(R.string.ui_variant_original)
@@ -366,9 +430,12 @@ fun BrowserScreen(source: FileSource, store: ProfileStore) {
                             DropdownMenu(expanded = layoutMenuFor == row, onDismissRequest = { layoutMenuFor = null }) {
                                 Text(stringResource(R.string.ui_layout_title), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                                     style = MaterialTheme.typography.labelLarge)
+                                // 目前的設定打勾：手動設過的那一種，沒設過就是「自動」
+                                val current = typeOf(row)?.takeIf { it.manual }?.layout ?: VideoLayout.AUTO
                                 VideoLayout.entries.forEach { l ->
                                     DropdownMenuItem(
                                         text = { Text(stringResource(l.labelRes)) },
+                                        leadingIcon = { Text(if (l == current) "✓" else "") },
                                         onClick = { layoutMenuFor = null; setLayout(row, l) },
                                     )
                                 }

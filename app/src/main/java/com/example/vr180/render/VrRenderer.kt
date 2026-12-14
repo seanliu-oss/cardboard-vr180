@@ -43,6 +43,9 @@ class VrRenderer(
     @Volatile var videoZoom: Float = 1f
         private set
 
+    /** 影片類型設成「自動」時用的判斷結果（播放器依檔名、檔頭更新）。 */
+    @Volatile var autoLayout: VideoLayout = VideoLayout.VR180
+
     /** 影片畫面的寬高比（含像素比例）；劇院模式的螢幕依這個比例，不變形。 */
     @Volatile var videoAspect: Float = 16f / 9f
 
@@ -196,7 +199,7 @@ class VrRenderer(
         GLES30.glUniform1i(loc["uHasVideo"]!!, if (hasVideo) 1 else 0)
         GLES30.glUniform1f(loc["uVideoGain"]!!, videoGain)
         GLES30.glUniform1f(loc["uVideoZoom"]!!, videoZoom)
-        val layout = s.layout.resolved()
+        val layout = s.layout.effective(autoLayout)
         GLES30.glUniform1i(loc["uLayout"]!!, when (layout) {
             VideoLayout.FLAT -> 1
             VideoLayout.FLAT_SBS -> 2

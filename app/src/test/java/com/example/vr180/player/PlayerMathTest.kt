@@ -21,9 +21,12 @@ class PlayerMathTest {
         val (w, h) = theaterScreenHalf(16f / 9f, sideBySide = false, zoom = 1f)
         assertEquals(1f, w, 1e-6f)                     // 全寬 90°
         assertEquals(9f / 16f, h, 1e-6f)
-        val (w3, h3) = theaterScreenHalf(32f / 9f, sideBySide = true, zoom = 1f)   // 左右並排：每眼半張是 16:9
+        val (w3, h3) = theaterScreenHalf(32f / 9f, sideBySide = true, zoom = 1f)   // 全寬並排：每眼半張是 16:9
         assertEquals(1f, w3, 1e-6f)
         assertEquals(9f / 16f, h3, 1e-6f)
+        val (wh, hh) = theaterScreenHalf(16f / 9f, sideBySide = true, zoom = 1f)   // 半寬並排（HSBS）：拉回 16:9
+        assertEquals(1f, wh, 1e-6f)
+        assertEquals(9f / 16f, hh, 1e-6f)
         val (wz, hz) = theaterScreenHalf(2f, sideBySide = false, zoom = 1.5f)
         assertEquals(1.5f, wz, 1e-6f)
         assertEquals(0.75f, hz, 1e-6f)

@@ -8,12 +8,17 @@ import com.example.vr180.model.VerticalAlignment
 /** 劇院螢幕縮放 1.0 時的水平視角一半（45° → 全寬 90°）。 */
 const val THEATER_HALF_WIDTH_TAN = 1f
 
+/** 左右並排的整張畫面寬高比達到這個值，才是「全寬」並排（每眼半張保留原比例，例如 32:9）；
+ *  低於它是「半寬」並排（HSBS，16:9 的畫面裡每眼被壓成一半寬，播放時要拉回 16:9）。 */
+private const val FULL_SBS_MIN_ASPECT = 2.5f
+
 /**
- * 劇院螢幕的半寬、半高（tan 角）。videoAspect 是整張畫面的寬高比；左右並排時每隻眼睛只看半張。
+ * 劇院螢幕的半寬、半高（tan 角）。videoAspect 是整張畫面的寬高比。
  * zoom 是控制列的縮放（1.0 = 全寬 90°）。
  */
 fun theaterScreenHalf(videoAspect: Float, sideBySide: Boolean, zoom: Float): Pair<Float, Float> {
-    val eyeAspect = (if (sideBySide) videoAspect / 2f else videoAspect).takeIf { it > 0f } ?: (16f / 9f)
+    val fullSbs = sideBySide && videoAspect >= FULL_SBS_MIN_ASPECT
+    val eyeAspect = (if (fullSbs) videoAspect / 2f else videoAspect).takeIf { it > 0f } ?: (16f / 9f)
     val halfW = THEATER_HALF_WIDTH_TAN * zoom
     return halfW to halfW / eyeAspect
 }

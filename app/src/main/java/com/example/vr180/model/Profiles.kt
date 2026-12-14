@@ -145,10 +145,11 @@ data class SceneCalib(
 enum class VideoLayout {
     AUTO, VR180, FLAT, FLAT_SBS;
 
-    /** 實際怎麼畫：自動判斷還沒做，AUTO 照舊當成 VR180。 */
-    fun resolved(): VideoLayout = if (this == AUTO) VR180 else this
+    /** 實際怎麼畫：AUTO 用自動判斷的結果（VideoTypeRules），其他照手動設定。 */
+    fun effective(auto: VideoLayout): VideoLayout = if (this == AUTO) auto else this
 
-    val isTheater: Boolean get() = resolved() == FLAT || resolved() == FLAT_SBS
+    /** 劇院模式（平面螢幕）。AUTO 本身不算，先用 effective 換成實際類型。 */
+    val isTheater: Boolean get() = this == FLAT || this == FLAT_SBS
 
     /** 切換按鈕的下一個選項。 */
     fun next(): VideoLayout = entries[(ordinal + 1) % entries.size]

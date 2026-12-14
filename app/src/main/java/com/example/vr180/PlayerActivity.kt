@@ -19,6 +19,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -40,6 +41,8 @@ import com.example.vr180.model.LensProfile
 import com.example.vr180.model.SceneCalib
 import com.example.vr180.model.VideoLayout
 import com.example.vr180.model.labelRes
+import com.example.vr180.source.MediaInfo
+import com.example.vr180.source.VideoTypeRules
 import com.example.vr180.model.VerticalAlignment
 import com.example.vr180.model.displayName
 import com.example.vr180.player.HardwareOnly
@@ -177,6 +180,7 @@ class PlayerActivity : ComponentActivity() {
             uiF = menu.f; uiR = menu.r; uiU = menu.u; uiHalf = menu.half
             frameHook = { head -> onGlFrame(head) }
         }
+        autoFromName()
 
         glView = GLSurfaceView(this).apply {
             setEGLContextClientVersion(3)
@@ -454,6 +458,7 @@ class PlayerActivity : ComponentActivity() {
 
         p.addListener(object : Player.Listener {
             override fun onTracksChanged(tracks: Tracks) {
+                selectedVideoFormat(tracks)?.let(::autoFromFormat)
                 if (!tracks.containsType(C.TRACK_TYPE_VIDEO) ||
                     tracks.isTypeSupported(C.TRACK_TYPE_VIDEO, /* allowExceedsCapabilities = */ false)
                 ) return
@@ -615,6 +620,7 @@ class PlayerActivity : ComponentActivity() {
         labels = item.labels
         sidecar = SidecarRef.decode(item.sidecar)
         videoTitle = item.title
+        autoFromName()
         failedVariant = -1; playerFailed = false; playerEnded = false; message = ""
         sceneLoaded = false
         loadScene()
@@ -691,7 +697,10 @@ class PlayerActivity : ComponentActivity() {
             parts += getString(R.string.player_status_decoder, decoderName)
             parts += getString(R.string.player_status_controller, controllerName)
             if (::renderer.isInitialized && renderer.scene.isCalibrated) parts += getString(R.string.player_status_scene_applied)
-            if (::renderer.isInitialized && renderer.scene.layout != VideoLayout.AUTO) parts += layoutLabel(renderer.scene.layout)
+            if (::renderer.isInitialized) {
+                val eff = renderer.scene.layout.effective(renderer.autoLayout)
+                if (eff != VideoLayout.VR180) parts += layoutLabel(eff)
+            }
             append(parts.filter { it.isNotBlank() }.joinToString(" · "))
         }
         if (::glView.isInitialized) glView.queueEvent { menu.invalidate() }
@@ -705,6 +714,7 @@ class PlayerActivity : ComponentActivity() {
         io.execute {
             renderer.scene = scenes.load(sceneKey, sidecar) ?: SceneCalib()
             sceneLoaded = true
+            rememberAutoType()
             runOnUiThread { refreshStatus() }
         }
     }
@@ -853,7 +863,11 @@ class PlayerActivity : ComponentActivity() {
             rows = listOf(
                 listOf(MenuItem.Button({ getString(R.string.player_lens_calibration) }) { openLens() }),
                 listOf(MenuItem.Button({ getString(R.string.player_video_calibration) }) { openScene() }),
-                listOf(MenuItem.Button({ getString(R.string.player_video_type, layoutLabel(renderer.scene.layout)) }) {
+                listOf(MenuItem.Button({
+                    val l = renderer.scene.layout
+                    if (l == VideoLayout.AUTO) getString(R.string.player_video_type_auto, layoutLabel(renderer.autoLayout))
+                    else getString(R.string.player_video_type, layoutLabel(l))
+                }) {
                     cycleLayout()
                 }),
                 listOf(MenuItem.Button({
@@ -867,6 +881,43 @@ class PlayerActivity : ComponentActivity() {
 
     private fun layoutLabel(l: VideoLayout): String = getString(l.labelRes)
 
+    // ---- 影片類型自動判斷（規則在 VideoTypeRules）：先用檔名，拿到檔頭後再完整判斷 ----
+
+    /** 完整判斷的結果；換片時清掉，還沒拿到檔頭就不記。 */
+    @Volatile private var detectedLayout: VideoLayout? = null
+
+    /** 主執行緒：開始播放或換片時，先用檔名暫定，檔頭出來前畫面也盡量是對的。 */
+    private fun autoFromName() {
+        detectedLayout = null
+        renderer.autoLayout = VideoTypeRules.fromName(videoTitle) ?: VideoLayout.VR180
+    }
+
+    private fun selectedVideoFormat(tracks: Tracks): Format? =
+        tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }
+            ?.let { g -> (0 until g.length).firstOrNull { g.isTrackSelected(it) }?.let(g::getTrackFormat) }
+
+    /** 主執行緒：影片軌選好後（Media3 已解析檔頭）完整判斷並記住。 */
+    private fun autoFromFormat(f: Format) {
+        val info = MediaInfo(
+            width = f.width, height = f.height,
+            hasProjection = f.projectionData != null,
+            stereoLeftRight = f.stereoMode == C.STEREO_MODE_LEFT_RIGHT,
+        )
+        val l = VideoTypeRules.detect(videoTitle, info)
+        renderer.autoLayout = l
+        detectedLayout = l
+        rememberAutoType()
+        refreshStatus()
+    }
+
+    /** 這支影片沒有手動設定時，把自動判斷記下來給清單顯示；校正還沒讀到時等讀到再記。 */
+    private fun rememberAutoType() {
+        val l = detectedLayout ?: return
+        if (!sceneLoaded || renderer.scene.layout != VideoLayout.AUTO) return
+        val key = sceneKey
+        io.execute { store.saveAutoType(key, l) }
+    }
+
     /** GL 執行緒：影片類型換到下一個並存檔；劇院螢幕放回正前方（重新置中）。 */
     private fun cycleLayout() {
         // 還沒讀到這支影片的校正就改，存檔時會蓋掉影片旁原本的校正
@@ -877,7 +928,7 @@ class PlayerActivity : ComponentActivity() {
         }
         val s = renderer.scene.copy(layout = renderer.scene.layout.next())
         renderer.scene = s
-        if (s.layout.isTheater) tracker.recenter()
+        if (s.layout.effective(renderer.autoLayout).isTheater) tracker.recenter()
         replaceMenu = true
         saveScene(s)
     }

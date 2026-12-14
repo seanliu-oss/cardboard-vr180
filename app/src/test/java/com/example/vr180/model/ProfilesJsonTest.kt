@@ -32,7 +32,8 @@ class ProfilesJsonTest {
     @Test fun videoLayoutCyclesAndResolves() {
         assertEquals(listOf(VideoLayout.VR180, VideoLayout.FLAT, VideoLayout.FLAT_SBS, VideoLayout.AUTO),
             VideoLayout.entries.map { it.next() })
-        assertEquals(VideoLayout.VR180, VideoLayout.AUTO.resolved())
+        assertEquals(VideoLayout.FLAT, VideoLayout.AUTO.effective(VideoLayout.FLAT))      // 自動：用判斷結果
+        assertEquals(VideoLayout.VR180, VideoLayout.VR180.effective(VideoLayout.FLAT))    // 手動優先
         assertEquals(listOf(false, false, true, true), VideoLayout.entries.map { it.isTheater })
     }
 
