@@ -41,6 +41,8 @@
     <string name="ui_layout_title">影片類型</string>
     <string name="ui_layout_set">影片類型已設為%1$s</string>
     <string name="ui_layout_set_phone_only">影片類型已設為%1$s（影片資料夾無法寫入，只存在這支手機）</string>
+    <string name="ui_layout_read_only">無法變更影片類型：影片資料夾是唯讀的，而且已經有這支影片的校正檔</string>
+    <string name="ui_layout_read_failed">讀不到這支影片的校正檔，影片類型沒有變更，請再試一次</string>
     <string name="ui_bookmark_add">將此資料夾加入書籤</string>
     <string name="ui_bookmark_remove">移除書籤</string>
     <string name="ui_bookmark_update_failed">無法更新書籤：%1$s</string>

@@ -41,6 +41,8 @@
     <string name="ui_layout_title">Video type</string>
     <string name="ui_layout_set">Video type set to %1$s</string>
     <string name="ui_layout_set_phone_only">Video type set to %1$s (saved on this phone only; the video folder is read-only)</string>
+    <string name="ui_layout_read_only">Can\'t change the video type: the video folder is read-only and already has a calibration file for this video</string>
+    <string name="ui_layout_read_failed">Can\'t read this video\'s calibration file, so the video type was not changed. Try again</string>
     <string name="ui_bookmark_add">Bookmark this folder</string>
     <string name="ui_bookmark_remove">Remove bookmark</string>
     <string name="ui_bookmark_update_failed">Couldn\'t update bookmark: %1$s</string>

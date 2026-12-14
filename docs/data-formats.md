@@ -262,3 +262,10 @@ these run in the background in order (changing the video type first reads the cu
      `application/json`.
 3. The result is shown in the menu status line: on success, "Video calibration saved on the phone and in the video folder"; if step 2 fails (read-only share,
    no write permission, etc.), "Can't write to the video folder; calibration saved on the phone only".
+
+Setting the video type by long-pressing a video in the list is stricter, because nothing asks the user to confirm a save (`SceneRepository.setLayout`):
+
+- If reading the scene calibration file next to the video fails (an error, not "file does not exist"), nothing is written, and a toast says the type was not changed.
+- If the file next to the video exists but cannot be written, the phone copy is still written, but the toast says the type cannot be changed:
+  the file next to the video is read first, so the phone copy would never take effect.
+- Otherwise the result is shown in a toast ("Video type set to …", or "… saved on this phone only" when there is no file next to the video and it cannot be created).

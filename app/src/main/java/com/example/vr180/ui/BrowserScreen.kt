@@ -44,7 +44,6 @@ import com.example.vr180.PlayerActivity
 import com.example.vr180.R
 import com.example.vr180.data.ProfileStore
 import com.example.vr180.data.SceneRepository
-import com.example.vr180.model.SceneCalib
 import com.example.vr180.model.VideoLayout
 import com.example.vr180.model.labelRes
 import com.example.vr180.player.Playlist
@@ -190,12 +189,14 @@ fun BrowserScreen(source: FileSource, store: ProfileStore) {
         val sidecar = source.sidecar(row.dirId, row.base)
         val label = context.getString(layout.labelRes)
         scope.launch {
-            val saved = withContext(Dispatchers.IO) {
-                val s = scenes.load(sidecar.key, sidecar) ?: SceneCalib()
-                scenes.save(sidecar.key, sidecar, s.copy(layout = layout))
+            val result = withContext(Dispatchers.IO) { scenes.setLayout(sidecar.key, sidecar, layout) }
+            val msg = when (result) {
+                SceneRepository.LayoutResult.SAVED -> R.string.ui_layout_set
+                SceneRepository.LayoutResult.PHONE_ONLY -> R.string.ui_layout_set_phone_only
+                SceneRepository.LayoutResult.READ_ONLY -> R.string.ui_layout_read_only
+                SceneRepository.LayoutResult.READ_FAILED -> R.string.ui_layout_read_failed
             }
-            val msg = if (saved == SceneRepository.Saved.PHONE_ONLY) R.string.ui_layout_set_phone_only else R.string.ui_layout_set
-            Toast.makeText(context, context.getString(msg, label), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(msg, label), Toast.LENGTH_LONG).show()
         }
     }
     val smb = source as? SmbFileSource
