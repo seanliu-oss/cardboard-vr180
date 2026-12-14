@@ -130,10 +130,11 @@ The volume keys are passed to the system. When you change the volume with contro
 
 **Video type and theater mode**
 
-- Each video has a type: Auto, VR180, 2D theater, or 3D theater (side by side). A type you set by hand always wins; Auto decides in this order:
-  1. Metadata in the file: spherical projection → VR180; only a side-by-side stereo tag → 3D theater (but VR180 if the frame is about 2:1 and at least 3840 wide).
-  2. File name, compared word by word (split at anything that is not a letter or digit, case ignored): `vr`, `vr180`, `180x180`, `3dh`, `mkx200`, `mkx220`, `fisheye`,
-     or `180` together with `sbs`, `lr` or `3d` → VR180; `3d` together with `sbs` or `hsbs` → 3D theater. "Episode 180" or "Survey" do not count.
+- Each video has a type: Auto, VR180, 2D theater, or 3D theater (side by side). A type you set by hand always wins; Auto only chooses between VR180 and 2D,
+  in this order (3D movies are rare and a wrong guess would split a 2D video in half, so 3D is set by hand only):
+  1. Spherical projection metadata in the file → VR180.
+  2. File name, compared word by word (split at anything that is not a letter or digit, case ignored): `vr`, `vr180`, `180x180`, `3dh`, `mkx200`, `mkx220`, `fisheye`, `fisheye180`, `fisheye190`,
+     or `180` together with `sbs`, `lr` or `3d` → VR180. "Episode 180" or "Survey" do not count.
   3. Frame about 2:1 (1.9–2.1) and at least 3840 wide → VR180.
   4. Anything else → 2D theater.
 
@@ -204,9 +205,9 @@ If it stutters in both, the cause is decoding or overheating.
   When enabled, the list shows no folders, only videos.
 - Hide under 50 MB (on by default): filters out small files such as previews and clips. Files whose size the source does not report are not hidden.
 - These options are remembered. Sort, "Hide under 50 MB" and the type filter are shared by NAS and local folders; "Include subfolders" is remembered for each folder separately.
-- Type badge before each name: an outlined badge (VR180, 2D, 3D) is the automatic result — from the last time the video was played, or from the file name
+- Type badge before each name: an outlined badge (VR180, 2D) is the automatic result — from the last time the video was played, or from the file name
   if it has not been played yet; a filled badge with ✎ is a type you set by hand. No badge means the type is not known yet.
-- Type filter: All, VR, or 2D / 3D (both play in theater mode). Videos whose type is not known yet appear under every filter. Remembered like the other options.
+- Type filter: All, VR, or 2D (videos set to 3D by hand are included, since they also play in theater mode). Videos whose type is not known yet appear under every filter. Remembered like the other options.
 - Long-press a video to set its video type (see "Video type and theater mode"); the current setting is checked, and "Auto" clears a type set by hand.
 - The system Back key first goes up one folder level; at the top level it returns to the home screen.
 

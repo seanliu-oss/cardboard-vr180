@@ -47,7 +47,11 @@ class SceneRepository(private val store: ProfileStore, private val sidecarIo: Si
         val remote = text?.let { runCatching { SceneCalib.fromJson(JSONObject(it)) }.getOrNull() }
         val base = remote ?: store.loadScene(key) ?: SceneCalib()
         return when (save(key, sidecar, base.copy(layout = layout))) {
-            Saved.PHONE_ONLY -> if (remote != null) LayoutResult.READ_ONLY else LayoutResult.PHONE_ONLY
+            Saved.PHONE_ONLY -> if (remote != null) {
+                // 播放時讀到的仍是影片旁那份：清單的類型紀錄也照它，不顯示沒生效的設定
+                store.saveManualType(key, remote.layout)
+                LayoutResult.READ_ONLY
+            } else LayoutResult.PHONE_ONLY
             else -> LayoutResult.SAVED
         }
     }

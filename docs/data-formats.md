@@ -180,7 +180,7 @@ Video list display options. `sort`, `descending` and `hideSmall` are shared by N
 | `sort` | string | `"NAME"` | `"NAME"`, `"DATE"`, `"SIZE"`; other values are treated as `"NAME"` |
 | `descending` | boolean | `false` for `NAME`, `true` for `DATE` and `SIZE` | Whether to sort in reverse; when missing, the default direction for `sort` is used |
 | `hideSmall` | boolean | `true` | Whether to hide videos under 50 MB |
-| `typeFilter` | string | `"ALL"` | `"ALL"`, `"VR"` (VR180), `"FLAT"` (2D and 3D theater); other values are treated as `"ALL"`. Videos whose type is not known pass every filter |
+| `typeFilter` | string | `"ALL"` | `"ALL"`, `"VR"` (VR180), `"FLAT"` (2D theater, plus videos set to 3D theater by hand); other values are treated as `"ALL"`. Videos whose type is not known pass every filter |
 | `flatFolders` | array of string | `[]` | Folders with "Include subfolders" turned on, most recently turned on first, at most 200. Each key is the folder's URI: `smb://host/share/path` for NAS, the SAF document URI for local folders |
 
 Changing any option writes all fields.
@@ -197,7 +197,9 @@ Each video's type, for the badges and the type filter in the video list. The rea
 | `items[].layout` | string | `"VR180"`, `"FLAT"` or `"FLAT_SBS"`; entries with other values are ignored |
 | `items[].manual` | boolean | `true`: copy of a type set by hand; `false`: what Auto decided the last time the video was played |
 
-- When a video plays with type Auto, the detected type is written with `manual: false` once the metadata is read; an entry with `manual: true` is never replaced by this.
+- When a video plays, once its scene calibration is read the entry is synced to it: a hand-set type is written with `manual: true` (also for types set before this file existed or on another phone);
+  with type Auto a `manual: true` entry is deleted and, once the metadata is read, the detected type is written with `manual: false`.
+- When setting a type from the list fails because the folder is read-only and already has a calibration file, the entry follows that file's type, since that is what playback uses.
 - Whenever the scene calibration is saved (VR "Save", VR "Video type", long-press in the list), a hand-set type is written with `manual: true`;
   saving with `"AUTO"` deletes a `manual: true` entry.
 - A type set by hand on another phone (in the calibration file next to the video) shows as hand-set here only after the video has been played on this phone.

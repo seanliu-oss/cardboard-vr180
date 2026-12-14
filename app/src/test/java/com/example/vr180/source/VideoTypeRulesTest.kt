@@ -6,8 +6,8 @@ import org.junit.Test
 
 /** 影片類型自動判斷的規則（README「Video type and theater mode」）。 */
 class VideoTypeRulesTest {
-    private val none = MediaInfo(1920, 1080, hasProjection = false, stereoLeftRight = false)
-    private val vrShape = MediaInfo(5760, 2880, hasProjection = false, stereoLeftRight = false)
+    private val flat = MediaInfo(1920, 1080, hasProjection = false)
+    private val vrShape = MediaInfo(5760, 2880, hasProjection = false)
 
     @Test fun vrWordsInFileName() {
         listOf(
@@ -16,29 +16,23 @@ class VideoTypeRulesTest {
         ).forEach { assertEquals(it, VideoLayout.VR180, VideoTypeRules.fromName(it)) }
     }
 
-    @Test fun threeDMovieWords() {
-        listOf("Movie.2024.3D.HSBS", "film 3d sbs", "Avatar_3D_SBS_1080p")
-            .forEach { assertEquals(it, VideoLayout.FLAT_SBS, VideoTypeRules.fromName(it)) }
-    }
-
     @Test fun wordsMustStandAlone() {
         listOf("Episode 180", "Survey", "vrchat_notes", "180days", "3d animation", "sbsnews", "trip 8k")
             .forEach { assertEquals(it, null, VideoTypeRules.fromName(it)) }
     }
 
-    @Test fun metadataWinsOverNameAndShape() {
-        assertEquals(VideoLayout.VR180, VideoTypeRules.detect("family dinner", none.copy(hasProjection = true)))
-        assertEquals(VideoLayout.FLAT_SBS, VideoTypeRules.detect("trip vr", none.copy(stereoLeftRight = true)))
-        // 只有立體標記，但 2:1 的 4K 以上：當成少了投影標記的 VR180
-        assertEquals(VideoLayout.VR180, VideoTypeRules.detect("x", vrShape.copy(stereoLeftRight = true)))
+    @Test fun neverDetects3d() {
+        // 3D 電影只能手動設定：檔名寫了 3D SBS 也不自動判斷成 3D
+        assertEquals(null, VideoTypeRules.fromName("Movie.2024.3D.HSBS"))
+        assertEquals(VideoLayout.FLAT, VideoTypeRules.detect("Movie.2024.3D.HSBS", flat))
     }
 
-    @Test fun nameThenShapeThenFlat() {
-        assertEquals(VideoLayout.VR180, VideoTypeRules.detect("trip vr 8k", none))
-        assertEquals(VideoLayout.FLAT_SBS, VideoTypeRules.detect("Movie.3D.HSBS", none))
+    @Test fun projectionThenNameThenShapeThenFlat() {
+        assertEquals(VideoLayout.VR180, VideoTypeRules.detect("family dinner", flat.copy(hasProjection = true)))
+        assertEquals(VideoLayout.VR180, VideoTypeRules.detect("trip vr 8k", flat))
         assertEquals(VideoLayout.VR180, VideoTypeRules.detect("untitled", vrShape))
-        assertEquals(VideoLayout.FLAT, VideoTypeRules.detect("untitled", none))
-        assertEquals(VideoLayout.FLAT, VideoTypeRules.detect("untitled", MediaInfo(1920, 960, false, false)))   // 2:1 但不到 4K
-        assertEquals(VideoLayout.FLAT, VideoTypeRules.detect("untitled", MediaInfo(-1, -1, false, false)))     // 大小不明
+        assertEquals(VideoLayout.FLAT, VideoTypeRules.detect("untitled", flat))
+        assertEquals(VideoLayout.FLAT, VideoTypeRules.detect("untitled", MediaInfo(1920, 960, false)))   // 2:1 但不到 4K
+        assertEquals(VideoLayout.FLAT, VideoTypeRules.detect("untitled", MediaInfo(-1, -1, false)))     // 大小不明
     }
 }

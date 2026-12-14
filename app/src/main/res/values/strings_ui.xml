@@ -45,7 +45,7 @@
     <string name="ui_browser_type">Type</string>
     <string name="ui_type_all">All</string>
     <string name="ui_type_vr">VR</string>
-    <string name="ui_type_flat">2D / 3D</string>
+    <string name="ui_type_flat">2D</string>
     <string name="ui_layout_set">Video type set to %1$s</string>
     <string name="ui_layout_set_phone_only">Video type set to %1$s (saved on this phone only; the video folder is read-only)</string>
     <string name="ui_layout_read_only">Can\'t change the video type: the video folder is read-only and already has a calibration file for this video</string>

@@ -898,11 +898,7 @@ class PlayerActivity : ComponentActivity() {
 
     /** 主執行緒：影片軌選好後（Media3 已解析檔頭）完整判斷並記住。 */
     private fun autoFromFormat(f: Format) {
-        val info = MediaInfo(
-            width = f.width, height = f.height,
-            hasProjection = f.projectionData != null,
-            stereoLeftRight = f.stereoMode == C.STEREO_MODE_LEFT_RIGHT,
-        )
+        val info = MediaInfo(width = f.width, height = f.height, hasProjection = f.projectionData != null)
         val l = VideoTypeRules.detect(videoTitle, info)
         renderer.autoLayout = l
         detectedLayout = l
@@ -910,12 +906,19 @@ class PlayerActivity : ComponentActivity() {
         refreshStatus()
     }
 
-    /** 這支影片沒有手動設定時，把自動判斷記下來給清單顯示；校正還沒讀到時等讀到再記。 */
+    /**
+     * 讓清單的類型紀錄跟這次實際讀到的設定一致：手動設定（可能是升級前或別支手機設的）記成手動；
+     * 自動時清掉舊的手動紀錄，再記下判斷結果。校正還沒讀到時，等讀到再記。
+     */
     private fun rememberAutoType() {
-        val l = detectedLayout ?: return
-        if (!sceneLoaded || renderer.scene.layout != VideoLayout.AUTO) return
+        if (!sceneLoaded) return
+        val layout = renderer.scene.layout
+        val detected = detectedLayout
         val key = sceneKey
-        io.execute { store.saveAutoType(key, l) }
+        io.execute {
+            store.saveManualType(key, layout)
+            if (layout == VideoLayout.AUTO && detected != null) store.saveAutoType(key, detected)
+        }
     }
 
     /** GL 執行緒：影片類型換到下一個並存檔；劇院螢幕放回正前方（重新置中）。 */
